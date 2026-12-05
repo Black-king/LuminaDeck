@@ -110,6 +110,7 @@ export default function App() {
   const [toast, setToast] = useState<ToastMessage | null>(null);
   const toastTimerRef = useRef<number | null>(null);
   const wheelLockRef = useRef<number>(0);
+  const wheelSoundHintShownRef = useRef<boolean>(false);
   const thumbRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
   const handleRegisterThumb = useCallback((index: number, el: HTMLButtonElement | null) => {
@@ -499,6 +500,11 @@ export default function App() {
       const now = Date.now();
       if (now - wheelLockRef.current < WHEEL_COOLDOWN_MS) return;
       wheelLockRef.current = now;
+
+      if (!wheelSoundHintShownRef.current && soundEngine.needsGestureUnlock()) {
+        wheelSoundHintShownRef.current = true;
+        showToast('点击页面任意处或按键盘即可激活滚轮音效');
+      }
 
       if (dominantDelta > 0) {
         handleNext(1);

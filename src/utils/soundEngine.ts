@@ -1,9 +1,15 @@
 /**
  * Minimal, realistic tactile cardstock foley synthesizer via Web Audio API.
- * Uses peak-normalized warm pink noise and micro-impulses (zero cheesy synth glides).
+ * Uses peak-normalized warm pink noise and respects browser autoplay activation rules
+ * so wheel events never leave AudioContext stuck in a suspended state.
  */
 
 const SOUND_STORAGE_KEY = 'lumina-deck:sound-enabled:v1';
+
+type UserActivationLike = {
+  hasBeenActive?: boolean;
+  isActive?: boolean;
+};
 
 class LuminaSoundEngine {
   private ctx: AudioContext | null = null;
@@ -11,6 +17,7 @@ class LuminaSoundEngine {
   private pinkNoiseBuffer: AudioBuffer | null = null;
   private enabled = true;
   private unlockBound = false;
+  private hasUserGesture = false;
 
   constructor() {
     if (typeof window !== 'undefined') {
@@ -26,12 +33,24 @@ class LuminaSoundEngine {
     }
   }
 
-  /** Unlock browser AudioContext automatically on the user's first trusted gesture */
+  private checkBrowserUserActivation(): boolean {
+    if (this.hasUserGesture) return true;
+    if (typeof navigator === 'undefined') return false;
+    const ua = (navigator as Navigator & { userActivation?: UserActivationLike }).userActivation;
+    if (ua?.hasBeenActive || ua?.isActive) {
+      this.hasUserGesture = true;
+      return true;
+    }
+    return false;
+  }
+
+  /** Unlock browser AudioContext cleanly inside trusted pointer/key gestures only */
   private bindGlobalUnlock(): void {
     if (this.unlockBound || typeof window === 'undefined') return;
     this.unlockBound = true;
 
     const unlock = () => {
+      this.hasUserGesture = true;
       if (!this.enabled) return;
       const audio = this.ensureAudioNodes();
       if (!audio) return;
@@ -66,8 +85,16 @@ class LuminaSoundEngine {
     return this.enabled;
   }
 
+  /** True when sound is enabled in UI but browser still awaits first click/key gesture */
+  public needsGestureUnlock(): boolean {
+    if (!this.enabled) return false;
+    if (this.ctx?.state === 'running') return false;
+    return !this.checkBrowserUserActivation();
+  }
+
   public setEnabled(next: boolean): void {
     this.enabled = next;
+    this.hasUserGesture = true;
     try {
       window.localStorage.setItem(SOUND_STORAGE_KEY, String(next));
     } catch {
@@ -104,14 +131,24 @@ class LuminaSoundEngine {
     return { ctx: this.ctx, out: this.masterOut! };
   }
 
-  /** Run synthesis once AudioContext is running (prevents dropped first clicks) */
+  /**
+   * Play audio only when browser activation allows it; never instantiate a stuck
+   * suspended AudioContext during non-gesture events like mouse wheel.
+   */
   private withReadyAudio(play: (ctx: AudioContext, out: AudioNode) => void): void {
+    if (!this.enabled) return;
+    if (!this.checkBrowserUserActivation() && this.ctx?.state !== 'running') {
+      return;
+    }
+
     const audio = this.ensureAudioNodes();
     if (!audio) return;
+
     if (audio.ctx.state === 'running') {
       play(audio.ctx, audio.out);
       return;
     }
+
     void audio.ctx
       .resume()
       .then(() => {
@@ -122,10 +159,7 @@ class LuminaSoundEngine {
       .catch(() => {});
   }
 
-  /**
-   * Peak-normalized warm pink noise buffer — sounds clearly audible and organic
-   * like heavy matte cardstock instead of whisper-quiet or harsh static.
-   */
+  /** Peak-normalized warm pink noise buffer */
   private getPinkNoiseBuffer(ctx: AudioContext): AudioBuffer {
     if (this.pinkNoiseBuffer && this.pinkNoiseBuffer.sampleRate === ctx.sampleRate) {
       return this.pinkNoiseBuffer;
@@ -158,7 +192,6 @@ class LuminaSoundEngine {
       if (abs > peak) peak = abs;
     }
 
-    // Normalize peak to 0.92 so matte cardstock foley is crisp and clearly audible
     const scale = peak > 0 ? 0.92 / peak : 1;
     for (let i = 0; i < length; i += 1) {
       output[i] *= scale;
@@ -168,7 +201,6 @@ class LuminaSoundEngine {
     return buffer;
   }
 
-  /** Internal helper: a single crisp physical cardstock flick */
   private triggerCardFlick(
     ctx: AudioContext,
     out: AudioNode,
@@ -206,7 +238,6 @@ class LuminaSoundEngine {
     const offset = Math.random() * 0.28;
     src.start(startTime, offset, 0.13);
 
-    // Crisp 18ms card-edge snap
     const snap = ctx.createBufferSource();
     snap.buffer = this.getPinkNoiseBuffer(ctx);
 
@@ -224,15 +255,11 @@ class LuminaSoundEngine {
     snap.start(startTime, Math.random() * 0.25, 0.026);
   }
 
-  /** Clean matte cardstock flick + soft felt-table settle */
   public playCardFling(direction: -1 | 1 = 1): void {
     this.withReadyAudio((ctx, out) => {
       const now = ctx.currentTime;
-
-      // 1. Matte card release flick panned slightly toward fling direction
       this.triggerCardFlick(ctx, out, now, direction * 0.34, 0.78, 1.08);
 
-      // 2. Muted felt-table settle 95ms later
       const settleSrc = ctx.createBufferSource();
       settleSrc.buffer = this.getPinkNoiseBuffer(ctx);
 
@@ -250,11 +277,9 @@ class LuminaSoundEngine {
     });
   }
 
-  /** Realistic rapid 7-card deck riffle shuffle across stereo field */
   public playShuffleBurst(): void {
     this.withReadyAudio((ctx, out) => {
       const now = ctx.currentTime;
-
       const offsets = [0, 0.036, 0.068, 0.096, 0.122, 0.146, 0.17];
       offsets.forEach((delay, idx) => {
         const progress = idx / (offsets.length - 1);
@@ -280,11 +305,9 @@ class LuminaSoundEngine {
     });
   }
 
-  /** Minimal single soft glass tap for favorites */
   public playFavorite(added: boolean): void {
     this.withReadyAudio((ctx, out) => {
       const now = ctx.currentTime;
-
       const osc = ctx.createOscillator();
       osc.type = 'sine';
       osc.frequency.setValueAtTime(added ? 987.77 : 523.25, now);
@@ -300,7 +323,6 @@ class LuminaSoundEngine {
     });
   }
 
-  /** Subtle matte shutter breath on lightbox open */
   public playLightboxOpen(): void {
     this.withReadyAudio((ctx, out) => {
       this.triggerCardFlick(ctx, out, ctx.currentTime, 0, 0.42, 0.8);
