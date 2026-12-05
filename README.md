@@ -1,6 +1,6 @@
 # Lumina Deck · 光棱卡册
 
-> 专为展示 **AI 生成视觉作品** 打造的 3D 景深环幕自适应画廊：不放回随机抽卡、方向性 3D 甩卡弧线、SSR 落地扫光、星尘跃迁粒子、厚卡纸物理音效、全屏抓手灯箱，以及 **Vercel Serverless 隐私代理 + Cloudflare Turnstile 人机验证门**。
+> 专为展示 **视觉作品** 打造的 3D 景深环幕自适应画廊：不放回随机抽卡、方向性 3D 甩卡弧线、SSR 落地扫光、星尘跃迁粒子、厚卡纸物理音效、全屏抓手灯箱，以及 **Vercel Serverless 隐私代理 + Cloudflare Turnstile 人机验证门**。
 
 ---
 
