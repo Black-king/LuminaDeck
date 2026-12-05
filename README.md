@@ -5,7 +5,7 @@
 # Lumina Deck · 光棱卡册
 
 <<<<<<< HEAD
-专为 **AI 生成视觉作品** 打造的 3D 景深环幕与随机抽卡画廊
+专为 **视觉作品** 打造的 3D 景深环幕与随机抽卡画廊
 
 ![React 19](https://img.shields.io/badge/React-19-149ECA?style=flat-square&logo=react&logoColor=white)
 ![Vite 6](https://img.shields.io/badge/Vite-6-646CFF?style=flat-square&logo=vite&logoColor=white)
