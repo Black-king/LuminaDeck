@@ -1,0 +1,11 @@
+node_modules
+dist
+dist-ssr
+*.tsbuildinfo
+*.local
+.env
+.env.*
+!.env.example
+.vercel
+.DS_Store
+Thumbs.db
