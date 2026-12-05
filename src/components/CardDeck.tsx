@@ -50,33 +50,34 @@ interface HeartBurst {
 }
 
 /**
- * Directional 3D curved launch from the exact bottom thumbnail slot into center stage,
- * and bold directional 3D fling on exit (切左往左甩 / 切右往右甩).
+ * Pure GPU transform+opacity directional 3D arc launch & fling.
+ * Each card owns its own fixed width/height centered on the stage, so switching
+ * between 9:16, 16:9, and 21:9 causes ZERO stretching, ZERO layout reflow, and ZERO flicker.
  */
 const activeCardVariants = {
   initial: (vec: CardLaunchVector) => ({
     x: vec.fromX,
     y: vec.fromY,
     scale: vec.fromScale,
-    rotateZ: vec.flingXDir < 0 ? -16 : 16,
-    rotateY: vec.flingXDir < 0 ? 32 : -32,
-    opacity: 0.48,
+    rotateZ: vec.flingXDir < 0 ? -15 : 15,
+    rotateY: vec.flingXDir < 0 ? 28 : -28,
+    opacity: 0.45,
   }),
   animate: (vec: CardLaunchVector) => {
     const curveSide = vec.flingXDir < 0 ? -1 : 1;
-    const arcPush = curveSide * Math.max(70, Math.abs(vec.fromX) * 0.48);
+    const arcPush = curveSide * Math.max(66, Math.abs(vec.fromX) * 0.44);
     const midX = vec.fromX * 0.42 + arcPush;
-    const midY = vec.fromY * 0.34 - 18;
+    const midY = vec.fromY * 0.34 - 16;
 
     return {
       x: [vec.fromX, midX, 0],
       y: [vec.fromY, midY, 0],
-      scale: [vec.fromScale, 0.78, 1],
-      rotateZ: [curveSide * 16, curveSide * 6, 0],
-      rotateY: [-curveSide * 32, -curveSide * 10, 0],
+      scale: [vec.fromScale, 0.8, 1],
+      rotateZ: [curveSide * 15, curveSide * 5, 0],
+      rotateY: [-curveSide * 28, -curveSide * 8, 0],
       opacity: [0.58, 1, 1],
       transition: {
-        duration: 0.5,
+        duration: 0.46,
         times: [0, 0.44, 1],
         ease: [0.18, 1, 0.32, 1] as [number, number, number, number],
       },
@@ -84,13 +85,13 @@ const activeCardVariants = {
   },
   exit: (vec: CardLaunchVector) => ({
     x: vec.flingXDir * 560,
-    y: -36,
-    rotateZ: vec.flingXDir * 20,
-    rotateY: vec.flingXDir * 30,
+    y: -32,
+    rotateZ: vec.flingXDir * 18,
+    rotateY: vec.flingXDir * 28,
     scale: 0.84,
     opacity: 0,
     transition: {
-      duration: 0.32,
+      duration: 0.3,
       ease: [0.36, 0, 0.66, 0] as [number, number, number, number],
     },
   }),
@@ -99,6 +100,8 @@ const activeCardVariants = {
 interface ActiveCardProps {
   item: GalleryItem;
   dealVersion: number;
+  cardWidth: number;
+  cardHeight: number;
   launchVector: CardLaunchVector;
   isFav: boolean;
   aspectLabel: string;
@@ -114,6 +117,8 @@ interface ActiveCardProps {
 function ActiveDeckCard({
   item,
   dealVersion,
+  cardWidth,
+  cardHeight,
   launchVector,
   isFav,
   aspectLabel,
@@ -125,7 +130,7 @@ function ActiveDeckCard({
   onPrev,
   onToggleFavorite,
 }: ActiveCardProps) {
-  const cardRef = useRef<HTMLDivElement | null>(null);
+  const outerRef = useRef<HTMLDivElement | null>(null);
   const imgRef = useRef<HTMLImageElement | null>(null);
   const src = item.thumbnailUrl || item.url;
 
@@ -148,47 +153,48 @@ function ActiveDeckCard({
     }
   }, [item.id, onImageMeasured, src]);
 
-  // Drag physics
+  // Drag physics on outer wrapper
   const dragX = useMotionValue(0);
   const dragY = useMotionValue(0);
   const dragRotate = useTransform(dragX, [-280, 0, 280], [-14, 0, 14]);
   const nextCueOpacity = useTransform(dragX, [-130, -35, 0], [1, 0.45, 0]);
   const prevCueOpacity = useTransform(dragX, [0, 35, 130], [0, 0.45, 1]);
 
-  // 3D pointer tilt + holographic foil angle
+  // Isolated 3D pointer tilt on INNER card surface (never fights outer variants or shrinks hit-box)
   const rawTiltX = useMotionValue(0);
   const rawTiltY = useMotionValue(0);
-  const tiltX = useSpring(rawTiltX, { stiffness: 260, damping: 24, mass: 0.6 });
-  const tiltY = useSpring(rawTiltY, { stiffness: 260, damping: 24, mass: 0.6 });
+  const tiltX = useSpring(rawTiltX, { stiffness: 220, damping: 26, mass: 0.65 });
+  const tiltY = useSpring(rawTiltY, { stiffness: 220, damping: 26, mass: 0.65 });
 
-  const glareX = useSpring(50, { stiffness: 220, damping: 28 });
-  const glareY = useSpring(35, { stiffness: 220, damping: 28 });
-  const holoAngle = useSpring(115, { stiffness: 180, damping: 26 });
-  const glareOpacity = useSpring(0, { stiffness: 240, damping: 30 });
-  const holoOpacity = useSpring(0, { stiffness: 240, damping: 30 });
+  const glareX = useSpring(50, { stiffness: 200, damping: 28 });
+  const glareY = useSpring(35, { stiffness: 200, damping: 28 });
+  const holoAngle = useSpring(115, { stiffness: 170, damping: 28 });
+  const glareOpacity = useSpring(0, { stiffness: 220, damping: 30 });
+  const holoOpacity = useSpring(0, { stiffness: 220, damping: 30 });
 
-  const glareBackground = useMotionTemplate`radial-gradient(circle 360px at ${glareX}% ${glareY}%, rgba(255,255,255,0.24), rgba(255,255,255,0.06) 44%, transparent 72%)`;
-  const holoBackground = useMotionTemplate`linear-gradient(${holoAngle}deg, transparent 18%, rgba(255, 107, 237, 0.24) 36%, rgba(86, 204, 242, 0.28) 50%, rgba(167, 243, 208, 0.22) 64%, transparent 82%)`;
+  const glareBackground = useMotionTemplate`radial-gradient(circle 340px at ${glareX}% ${glareY}%, rgba(255,255,255,0.2), rgba(255,255,255,0.04) 44%, transparent 72%)`;
+  const holoBackground = useMotionTemplate`linear-gradient(${holoAngle}deg, transparent 22%, rgba(244, 114, 182, 0.14) 40%, rgba(56, 189, 248, 0.16) 52%, rgba(167, 243, 208, 0.12) 64%, transparent 80%)`;
 
   const [accentPrimary, accentSecondary] = resolveAmbientPalette(item);
 
   const handlePointerMove = useCallback(
     (e: React.PointerEvent<HTMLDivElement>) => {
       if (isDragging || e.pointerType === 'touch') return;
-      const el = cardRef.current;
+      const el = outerRef.current;
       if (!el) return;
       const rect = el.getBoundingClientRect();
-      const px = (e.clientX - rect.left) / rect.width - 0.5;
-      const py = (e.clientY - rect.top) / rect.height - 0.5;
-      const maxYaw = isWide ? 9 : 14;
-      const maxPitch = isWide ? 7 : 11;
+      if (rect.width <= 0 || rect.height <= 0) return;
+      const px = Math.max(-0.5, Math.min(0.5, (e.clientX - rect.left) / rect.width - 0.5));
+      const py = Math.max(-0.5, Math.min(0.5, (e.clientY - rect.top) / rect.height - 0.5));
+      const maxYaw = isWide ? 5.5 : 10.5;
+      const maxPitch = isWide ? 4.5 : 8.5;
       rawTiltY.set(px * maxYaw);
       rawTiltX.set(-py * maxPitch);
       glareX.set((px + 0.5) * 100);
       glareY.set((py + 0.5) * 100);
-      holoAngle.set(115 + px * 90 + py * 45);
+      holoAngle.set(115 + px * 75 + py * 35);
       glareOpacity.set(1);
-      holoOpacity.set(0.85);
+      holoOpacity.set(0.75);
     },
     [glareOpacity, glareX, glareY, holoAngle, holoOpacity, isDragging, isWide, rawTiltX, rawTiltY]
   );
@@ -224,7 +230,7 @@ function ActiveDeckCard({
   );
 
   const spawnHeartBurst = useCallback((clientX: number, clientY: number) => {
-    const el = cardRef.current;
+    const el = outerRef.current;
     if (!el) return;
     const rect = el.getBoundingClientRect();
     const burst: HeartBurst = {
@@ -266,19 +272,21 @@ function ActiveDeckCard({
 
   return (
     <motion.div
-      ref={cardRef}
+      ref={outerRef}
       key={`active-${dealVersion}-${item.id}`}
-      className="deck-card deck-card-active"
+      className="deck-card-shell-outer"
       custom={launchVector}
       style={{
+        width: cardWidth,
+        height: cardHeight,
+        left: '50%',
+        top: '50%',
+        marginLeft: -cardWidth / 2,
+        marginTop: -cardHeight / 2,
         x: dragX,
         y: dragY,
         rotateZ: dragRotate,
-        rotateX: tiltX,
-        rotateY: tiltY,
         zIndex: 35,
-        transformPerspective: 1500,
-        boxShadow: `0 36px 96px -22px rgba(0, 0, 0, 0.86), 0 0 0 1px rgba(255, 255, 255, 0.2), 0 0 54px -18px ${accentPrimary}95, 0 24px 68px -28px ${accentSecondary}75`,
       }}
       variants={activeCardVariants}
       initial="initial"
@@ -295,141 +303,154 @@ function ActiveDeckCard({
       onPointerDown={handleTouchTap}
       onDoubleClick={handleCardImageDoubleClick}
     >
-      {/* Animated shimmer placeholder only while decoding */}
-      <div
-        className={`deck-card-placeholder ${loaded ? 'is-hidden' : ''}`}
-        style={{
-          background: `linear-gradient(135deg, ${accentPrimary}35 0%, ${accentSecondary}25 100%)`,
-        }}
-      />
-
-      {/* Full uncropped artwork matching exact natural aspect ratio */}
-      <img
-        ref={imgRef}
-        src={src}
-        alt={item.title}
-        draggable={false}
-        onLoad={(e) => {
-          const img = e.currentTarget;
-          setLoaded(true);
-          const ratio = cacheNaturalRatio(src, img.naturalWidth, img.naturalHeight);
-          if (ratio) onImageMeasured(item.id, ratio);
-        }}
-        onError={() => setLoaded(true)}
-        className={`deck-card-image ${loaded ? 'is-loaded' : ''}`}
-      />
-
-      {/* Living breathing prism bevel border */}
-      <div
-        className="deck-card-prism-border"
-        style={
-          {
-            '--card-accent': accentPrimary,
-            '--card-secondary': accentSecondary,
-          } as React.CSSProperties
-        }
-        aria-hidden="true"
-      />
-      <div className="deck-card-rim" aria-hidden="true" />
-
-      {/* Pointer-reactive SSR holographic collector foil */}
+      {/* Inner 3D tilt surface isolated from outer entrance/drag motion */}
       <motion.div
-        className="deck-card-holo-foil"
+        className="deck-card deck-card-active"
         style={{
-          background: holoBackground,
-          opacity: holoOpacity,
+          width: '100%',
+          height: '100%',
+          rotateX: tiltX,
+          rotateY: tiltY,
+          transformPerspective: 1400,
+          boxShadow: `0 32px 84px -22px rgba(0, 0, 0, 0.84), 0 0 0 1px rgba(255, 255, 255, 0.18), 0 0 46px -18px ${accentPrimary}88`,
         }}
-      />
+      >
+        {/* Animated shimmer placeholder only while decoding */}
+        <div
+          className={`deck-card-placeholder ${loaded ? 'is-hidden' : ''}`}
+          style={{
+            background: `linear-gradient(135deg, ${accentPrimary}35 0%, ${accentSecondary}25 100%)`,
+          }}
+        />
 
-      {/* Specular spotlight glare overlay */}
-      <motion.div
-        className="deck-card-glare"
-        style={{
-          background: glareBackground,
-          opacity: glareOpacity,
-        }}
-      />
+        {/* Full uncropped artwork matching exact natural aspect ratio */}
+        <img
+          ref={imgRef}
+          src={src}
+          alt={item.title}
+          draggable={false}
+          onLoad={(e) => {
+            const img = e.currentTarget;
+            setLoaded(true);
+            const ratio = cacheNaturalRatio(src, img.naturalWidth, img.naturalHeight);
+            if (ratio) onImageMeasured(item.id, ratio);
+          }}
+          onError={() => setLoaded(true)}
+          className={`deck-card-image ${loaded ? 'is-loaded' : ''}`}
+        />
 
-      {/* SSR Landing Diagonal Light Blade Sweep (fires cleanly right as card settles) */}
-      <motion.div
-        key={`sweep-${dealVersion}-${item.id}`}
-        className="deck-ssr-sweep"
-        initial={{ x: '-140%', opacity: 0 }}
-        animate={{ x: '175%', opacity: [0, 0.85, 0.85, 0] }}
-        transition={{
-          duration: 0.68,
-          delay: 0.24,
-          ease: [0.22, 1, 0.36, 1],
-        }}
-        style={{
-          background: `linear-gradient(108deg, transparent 22%, ${accentPrimary}38 40%, rgba(255,255,255,0.52) 50%, ${accentSecondary}38 60%, transparent 78%)`,
-        }}
-        aria-hidden="true"
-      />
+        {/* Lightweight GPU prism bevel border */}
+        <div
+          className="deck-card-prism-border"
+          style={
+            {
+              '--card-accent': accentPrimary,
+              '--card-secondary': accentSecondary,
+            } as React.CSSProperties
+          }
+          aria-hidden="true"
+        />
+        <div className="deck-card-rim" aria-hidden="true" />
 
-      {/* Top card metadata pill bar */}
-      <div className="deck-card-top-bar">
-        <span className="deck-pill-badge">
-          <Sparkles size={12} />
-          <span>{item.category || 'AI 灵感'}</span>
-        </span>
-        <div className="deck-top-right-pills">
-          <span className="deck-ratio-pill" title="自适应画幅比例">
-            {aspectLabel}
+        {/* Pointer-reactive holographic foil (safe alpha overlay, zero color-dodge flicker) */}
+        <motion.div
+          className="deck-card-holo-foil"
+          style={{
+            background: holoBackground,
+            opacity: holoOpacity,
+          }}
+        />
+
+        {/* Specular spotlight glare overlay */}
+        <motion.div
+          className="deck-card-glare"
+          style={{
+            background: glareBackground,
+            opacity: glareOpacity,
+          }}
+        />
+
+        {/* SSR Landing Diagonal Light Blade Sweep */}
+        <motion.div
+          key={`sweep-${dealVersion}-${item.id}`}
+          className="deck-ssr-sweep"
+          initial={{ x: '-140%', opacity: 0 }}
+          animate={{ x: '175%', opacity: [0, 0.82, 0.82, 0] }}
+          transition={{
+            duration: 0.68,
+            delay: 0.24,
+            ease: [0.22, 1, 0.36, 1],
+          }}
+          style={{
+            background: `linear-gradient(108deg, transparent 22%, ${accentPrimary}38 40%, rgba(255,255,255,0.48) 50%, ${accentSecondary}38 60%, transparent 78%)`,
+          }}
+          aria-hidden="true"
+        />
+
+        {/* Top card metadata pill bar */}
+        <div className="deck-card-top-bar">
+          <span className="deck-pill-badge">
+            <Sparkles size={12} />
+            <span>{item.category || 'AI 灵感'}</span>
           </span>
-          <span className="deck-index-pill">
-            {String(cardNumber).padStart(2, '0')} / {String(totalInBatch).padStart(2, '0')}
-          </span>
+          <div className="deck-top-right-pills">
+            <span className="deck-ratio-pill" title="自适应画幅比例">
+              {aspectLabel}
+            </span>
+            <span className="deck-index-pill">
+              {String(cardNumber).padStart(2, '0')} / {String(totalInBatch).padStart(2, '0')}
+            </span>
+          </div>
         </div>
-      </div>
 
-      {/* Directional drag fling cues */}
-      <motion.div className="drag-cue drag-cue-next" style={{ opacity: nextCueOpacity }}>
-        下一张 →
+        {/* Directional drag fling cues */}
+        <motion.div className="drag-cue drag-cue-next" style={{ opacity: nextCueOpacity }}>
+          下一张 →
+        </motion.div>
+        <motion.div className="drag-cue drag-cue-prev" style={{ opacity: prevCueOpacity }}>
+          ← 上一张
+        </motion.div>
+
+        {/* Double-click floating heart bursts */}
+        <AnimatePresence>
+          {bursts.map((burst) => (
+            <motion.div
+              key={burst.id}
+              className="heart-burst"
+              style={{ left: burst.x, top: burst.y }}
+              initial={{ scale: 0.2, opacity: 0.95, y: 0 }}
+              animate={{ scale: 1.7, opacity: 0, y: -56 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.78, ease: [0.16, 1, 0.3, 1] }}
+            >
+              <Heart size={54} fill="#fb7185" color="#fb7185" />
+            </motion.div>
+          ))}
+        </AnimatePresence>
+
+        {/* Bottom glass caption overlay */}
+        <div className="deck-card-footer">
+          <div className="deck-card-meta">
+            <h2 className="deck-card-title">{item.title}</h2>
+            {item.subtitle && <p className="deck-card-subtitle">{item.subtitle}</p>}
+          </div>
+
+          <div className="deck-card-actions" onPointerDown={(e) => e.stopPropagation()}>
+            <button
+              type="button"
+              className={`card-icon-btn ${isFav ? 'is-favorited' : ''}`}
+              aria-label={isFav ? '取消收藏' : '收藏此作品'}
+              title={isFav ? '已收藏 (F)' : '收藏作品 (F)'}
+              onClick={(e) => {
+                e.stopPropagation();
+                onToggleFavorite(item);
+              }}
+            >
+              <Heart size={18} fill={isFav ? 'currentColor' : 'none'} />
+            </button>
+          </div>
+        </div>
       </motion.div>
-      <motion.div className="drag-cue drag-cue-prev" style={{ opacity: prevCueOpacity }}>
-        ← 上一张
-      </motion.div>
-
-      {/* Double-click floating heart bursts */}
-      <AnimatePresence>
-        {bursts.map((burst) => (
-          <motion.div
-            key={burst.id}
-            className="heart-burst"
-            style={{ left: burst.x, top: burst.y }}
-            initial={{ scale: 0.2, opacity: 0.95, y: 0 }}
-            animate={{ scale: 1.7, opacity: 0, y: -56 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.78, ease: [0.16, 1, 0.3, 1] }}
-          >
-            <Heart size={54} fill="#fb7185" color="#fb7185" />
-          </motion.div>
-        ))}
-      </AnimatePresence>
-
-      {/* Bottom glass caption overlay */}
-      <div className="deck-card-footer">
-        <div className="deck-card-meta">
-          <h2 className="deck-card-title">{item.title}</h2>
-          {item.subtitle && <p className="deck-card-subtitle">{item.subtitle}</p>}
-        </div>
-
-        <div className="deck-card-actions" onPointerDown={(e) => e.stopPropagation()}>
-          <button
-            type="button"
-            className={`card-icon-btn ${isFav ? 'is-favorited' : ''}`}
-            aria-label={isFav ? '取消收藏' : '收藏此作品'}
-            title={isFav ? '已收藏 (F)' : '收藏作品 (F)'}
-            onClick={(e) => {
-              e.stopPropagation();
-              onToggleFavorite(item);
-            }}
-          >
-            <Heart size={18} fill={isFav ? 'currentColor' : 'none'} />
-          </button>
-        </div>
-      </div>
     </motion.div>
   );
 }
@@ -460,7 +481,7 @@ export function CardDeck({
   onToggleFavorite,
   flingXDir,
 }: CardDeckProps) {
-  const stageShellRef = useRef<HTMLDivElement | null>(null);
+  const stageRef = useRef<HTMLDivElement | null>(null);
   const [viewport, setViewport] = useState(() => ({
     w: typeof window !== 'undefined' ? window.innerWidth : 1440,
     h: typeof window !== 'undefined' ? window.innerHeight : 900,
@@ -506,6 +527,17 @@ export function CardDeck({
     [measuredRatios]
   );
 
+  // Constant stage height derived purely from viewport so switching 9:16 <-> 16:9 <-> 21:9
+  // NEVER shifts the page layout or bottom dock vertically!
+  const stableStageHeight = useMemo(() => {
+    const isCompact = viewport.w < 768;
+    const verticalReserve = isCompact ? 242 : 254;
+    return Math.max(
+      290,
+      Math.min(viewport.h - verticalReserve, Math.round(viewport.h * 0.76))
+    );
+  }, [viewport.h, viewport.w]);
+
   const activeItem = batch[activeIndex];
   const activeRatio = useMemo(
     () => resolveItemRatio(activeItem),
@@ -525,15 +557,15 @@ export function CardDeck({
   const isWideFrame = activeRatio > 1.25;
   const [activePrimary] = resolveAmbientPalette(activeItem);
 
-  // Exact bottom-thumbnail launch vector
+  // Exact bottom-thumbnail launch vector relative to the FIXED center of the stage
   const launchVector = useMemo<CardLaunchVector>(() => {
-    const stageEl = stageShellRef.current;
+    const stageEl = stageRef.current;
     const stageRect = stageEl?.getBoundingClientRect();
     const stageCx = stageRect ? stageRect.left + stageRect.width / 2 : viewport.w / 2;
     const stageCy = stageRect ? stageRect.top + stageRect.height / 2 : viewport.h * 0.44;
 
     const targetThumb = getThumbRect(activeIndex);
-    const fallbackY = Math.round(cardSize.height * 0.56 + 68);
+    const fallbackY = Math.round(stableStageHeight * 0.56 + 68);
     const fallbackSpread = (activeIndex - (batch.length - 1) / 2) * 58;
 
     const fromX = targetThumb
@@ -553,9 +585,18 @@ export function CardDeck({
       fromScale,
       flingXDir,
     };
-  }, [activeIndex, batch.length, cardSize.height, flingXDir, getThumbRect, viewport.h, viewport.w]);
+  }, [
+    activeIndex,
+    batch.length,
+    cardSize.height,
+    flingXDir,
+    getThumbRect,
+    stableStageHeight,
+    viewport.h,
+    viewport.w,
+  ]);
 
-  // Compute stereoscopic 3D curved gallery wings flanking left & right of the hero card
+  // Stabilized stereoscopic 3D wings (sized from stableStageHeight so they don't jump vertically)
   const wings = useMemo<WingDescriptor[]>(() => {
     const n = batch.length;
     if (n < 2 || viewport.w < 860) return [];
@@ -581,13 +622,13 @@ export function CardDeck({
       const absSlot = Math.abs(slot);
       const wingRatio = Math.max(0.54, Math.min(resolveItemRatio(item), 2.15));
 
-      const heightFactor = absSlot === 1 ? 0.78 : 0.6;
+      const heightFactor = absSlot === 1 ? 0.72 : 0.56;
       const maxWingW =
         absSlot === 1
-          ? Math.min(viewport.w * 0.24, 380)
-          : Math.min(viewport.w * 0.17, 260);
+          ? Math.min(viewport.w * 0.22, 340)
+          : Math.min(viewport.w * 0.16, 235);
 
-      let wingH = Math.round(cardSize.height * heightFactor);
+      let wingH = Math.round(stableStageHeight * heightFactor);
       let wingW = Math.round(wingH * wingRatio);
       if (wingW > maxWingW) {
         wingW = Math.round(maxWingW);
@@ -595,14 +636,14 @@ export function CardDeck({
       }
 
       const side = slot < 0 ? -1 : 1;
-      const baseGap = isWideFrame ? 26 : 38;
+      const baseGap = isWideFrame ? 24 : 36;
       const innerOffset = Math.min(
         viewport.w * 0.36,
         cardSize.width * 0.5 + wingW * 0.44 + baseGap
       );
       const outerOffset = Math.min(
         viewport.w * 0.45,
-        innerOffset + wingW * 0.68 + 26
+        innerOffset + wingW * 0.68 + 24
       );
 
       list.push({
@@ -620,14 +661,27 @@ export function CardDeck({
     }
 
     return list;
-  }, [activeIndex, batch, cardSize.height, cardSize.width, isWideFrame, resolveItemRatio, viewport.w]);
+  }, [
+    activeIndex,
+    batch,
+    cardSize.width,
+    isWideFrame,
+    resolveItemRatio,
+    stableStageHeight,
+    viewport.w,
+  ]);
 
   if (batch.length === 0 || !activeItem) {
     return null;
   }
 
   return (
-    <div className="deck-stage" aria-label="3D 景深环幕自适应画廊舞台">
+    <div
+      ref={stageRef}
+      className="deck-stage"
+      style={{ height: stableStageHeight }}
+      aria-label="3D 景深环幕自适应画廊舞台"
+    >
       <button
         type="button"
         className="stage-side-nav stage-side-prev"
@@ -638,7 +692,7 @@ export function CardDeck({
         <ChevronLeft size={24} />
       </button>
 
-      {/* 3D Curved Gallery Flanking Wings (no popLayout thrashing) */}
+      {/* 3D Curved Gallery Flanking Wings */}
       <div className="deck-wings-layer" aria-hidden={wings.length === 0}>
         <AnimatePresence initial={false}>
           {!isShuffling &&
@@ -659,8 +713,8 @@ export function CardDeck({
                     boxShadow: `0 22px 50px -18px rgba(0, 0, 0, 0.78), 0 0 0 1px rgba(255, 255, 255, 0.14), 0 10px 28px -16px ${wingAccent}48`,
                   }}
                   initial={{
-                    x: wing.offsetX * 1.18,
-                    y: 16,
+                    x: wing.offsetX * 1.16,
+                    y: 12,
                     rotateY: wing.rotateY,
                     scale: wing.scale * 0.9,
                     opacity: 0,
@@ -707,43 +761,38 @@ export function CardDeck({
         </AnimatePresence>
       </div>
 
-      {/* Center Hero Card Stage */}
-      <motion.div
-        ref={stageShellRef}
-        className="deck-stack-shell"
-        animate={{
-          width: cardSize.width,
-          height: cardSize.height,
-        }}
-        transition={{
-          type: 'spring',
-          stiffness: 260,
-          damping: 30,
-          mass: 0.8,
-        }}
-      >
+      {/* Zero-reflow Center Stage Layer (each card owns its exact width/height) */}
+      <div className="deck-hero-layer">
         {/* Expanding SSR Landing Shockwave Halo Ring */}
         {!isShuffling && (
           <motion.div
             key={`shockwave-${dealVersion}-${activeItem.id}`}
             className="deck-shockwave-ring"
             initial={{ scale: 0.96, opacity: 0.65 }}
-            animate={{ scale: 1.11, opacity: 0 }}
-            transition={{ duration: 0.62, delay: 0.18, ease: [0.16, 1, 0.3, 1] }}
+            animate={{ scale: 1.1, opacity: 0 }}
+            transition={{ duration: 0.6, delay: 0.18, ease: [0.16, 1, 0.3, 1] }}
             style={{
+              width: cardSize.width + 8,
+              height: cardSize.height + 8,
+              left: '50%',
+              top: '50%',
+              marginLeft: -(cardSize.width + 8) / 2,
+              marginTop: -(cardSize.height + 8) / 2,
               borderColor: `${activePrimary}cc`,
             }}
             aria-hidden="true"
           />
         )}
 
-        {/* Active Hero Card (sync AnimatePresence, zero popLayout reflow) */}
+        {/* Active Hero Card — exiting card keeps its own 9:16/16:9/21:9 size untouched! */}
         <AnimatePresence initial={false} custom={launchVector}>
           {!isShuffling && (
             <ActiveDeckCard
               key={`active-wrap-${dealVersion}-${activeItem.id}`}
               item={activeItem}
               dealVersion={dealVersion}
+              cardWidth={cardSize.width}
+              cardHeight={cardSize.height}
               launchVector={launchVector}
               isFav={isFavorite(activeItem.id)}
               aspectLabel={aspectLabel}
@@ -757,7 +806,7 @@ export function CardDeck({
             />
           )}
         </AnimatePresence>
-      </motion.div>
+      </div>
 
       <button
         type="button"

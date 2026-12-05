@@ -346,32 +346,36 @@ body,
   right: 10px;
 }
 
-.deck-stack-shell {
-  position: relative;
+.deck-hero-layer {
+  position: absolute;
+  inset: 0;
   z-index: 25;
-  perspective: 1600px;
-  flex-shrink: 0;
+  pointer-events: none;
+}
+
+.deck-card-shell-outer {
+  position: absolute;
+  cursor: grab;
+  touch-action: pan-y;
+  pointer-events: auto;
+  will-change: transform, opacity;
 }
 
 .deck-card {
-  position: absolute;
-  inset: 0;
+  position: relative;
   border-radius: 24px;
   overflow: hidden;
   border: 1px solid rgba(255, 255, 255, 0.15);
   background: #101320;
   user-select: none;
   -webkit-user-select: none;
-  transform-style: preserve-3d;
   padding: 0;
+  pointer-events: auto;
+  isolation: isolate;
 }
 
 .deck-card-active {
-  cursor: grab;
-  touch-action: pan-y;
-  will-change: transform, opacity;
-  backface-visibility: hidden;
-  -webkit-backface-visibility: hidden;
+  will-change: transform;
 }
 
 .deck-card-behind {
@@ -443,8 +447,8 @@ body,
   position: absolute;
   inset: 0;
   pointer-events: none;
-  mix-blend-mode: screen;
-  z-index: 4;
+  z-index: 5;
+  will-change: opacity;
 }
 
 .deck-card-top-bar {
@@ -452,7 +456,7 @@ body,
   top: 16px;
   left: 16px;
   right: 16px;
-  z-index: 6;
+  z-index: 8;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -2530,11 +2534,11 @@ body,
 /* SSR Landing Energy Shockwave Halo Ring */
 .deck-shockwave-ring {
   position: absolute;
-  inset: -4px;
   border-radius: 28px;
   border: 2px solid rgba(255, 255, 255, 0.6);
   pointer-events: none;
   z-index: 28;
+  will-change: transform, opacity;
 }
 
 /* Lightweight GPU-friendly prism rim border (no per-frame mask-composite repaint) */
@@ -2548,12 +2552,11 @@ body,
   pointer-events: none;
 }
 
-/* Pointer-Reactive Holographic Foil Sheen */
+/* Pointer-Reactive Holographic Foil Sheen (clean alpha overlay, zero Chromium color-dodge flicker) */
 .deck-card-holo-foil {
   position: absolute;
   inset: 0;
   z-index: 4;
-  mix-blend-mode: color-dodge;
   pointer-events: none;
   will-change: opacity;
 }
@@ -2565,8 +2568,7 @@ body,
   bottom: -20%;
   left: 0;
   width: 64%;
-  z-index: 7;
-  mix-blend-mode: screen;
+  z-index: 6;
   pointer-events: none;
   will-change: transform, opacity;
 }
