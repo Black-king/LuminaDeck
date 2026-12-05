@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" fill="none">
+  <defs>
+    <radialGradient id="orbBg" cx="32%" cy="24%" r="82%">
+      <stop offset="0%" stop-color="#818CF8"/>
+      <stop offset="48%" stop-color="#4F46E5"/>
+      <stop offset="85%" stop-color="#1E1B4B"/>
+      <stop offset="100%" stop-color="#0B0D1A"/>
+    </radialGradient>
+    <linearGradient id="rimGrad" x1="16" y1="12" x2="112" y2="116" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#E0E7FF" stop-opacity="0.9"/>
+      <stop offset="50%" stop-color="#C084FC" stop-opacity="0.65"/>
+      <stop offset="100%" stop-color="#38BDF8" stop-opacity="0.75"/>
+    </linearGradient>
+    <linearGradient id="cardFront" x1="42" y1="32" x2="88" y2="96" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.96"/>
+      <stop offset="55%" stop-color="#E0E7FF" stop-opacity="0.88"/>
+      <stop offset="100%" stop-color="#A5B4FC" stop-opacity="0.82"/>
+    </linearGradient>
+    <linearGradient id="cardLeft" x1="26" y1="42" x2="58" y2="92" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#F472B6" stop-opacity="0.72"/>
+      <stop offset="100%" stop-color="#6366F1" stop-opacity="0.35"/>
+    </linearGradient>
+    <linearGradient id="cardRight" x1="70" y1="42" x2="102" y2="92" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.75"/>
+      <stop offset="100%" stop-color="#8B5CF6" stop-opacity="0.35"/>
+    </linearGradient>
+    <radialGradient id="gloss" cx="50%" cy="15%" r="55%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.45"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <!-- Outer Glowing Orb -->
+  <circle cx="64" cy="64" r="58" fill="url(#orbBg)"/>
+  <circle cx="64" cy="64" r="56.5" stroke="url(#rimGrad)" stroke-width="2.5"/>
+
+  <!-- Top Soft Glass Gloss -->
+  <ellipse cx="64" cy="36" rx="40" ry="22" fill="url(#gloss)"/>
+
+  <!-- Left 3D Wing Card -->
+  <g transform="rotate(-14 48 68)">
+    <rect x="28" y="42" width="32" height="46" rx="7" fill="url(#cardLeft)" stroke="#FFFFFF" stroke-opacity="0.32" stroke-width="1.2"/>
+  </g>
+
+  <!-- Right 3D Wing Card -->
+  <g transform="rotate(14 80 68)">
+    <rect x="68" y="42" width="32" height="46" rx="7" fill="url(#cardRight)" stroke="#FFFFFF" stroke-opacity="0.32" stroke-width="1.2"/>
+  </g>
+
+  <!-- Center Hero Prism Card -->
+  <rect x="44" y="33" width="40" height="58" rx="9" fill="url(#cardFront)" stroke="#FFFFFF" stroke-width="1.5"/>
+
+  <!-- Inner Prism Sparkle Star -->
+  <path d="M64 47L67.6 56.4L77 60L67.6 63.6L64 73L60.4 63.6L51 60L60.4 56.4L64 47Z" fill="#4F46E5"/>
+  <circle cx="74" cy="46" r="2.2" fill="#EC4899"/>
+  <circle cx="54" cy="76" r="1.8" fill="#06B6D4"/>
+</svg>
