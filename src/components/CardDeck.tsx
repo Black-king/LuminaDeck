@@ -58,7 +58,7 @@ const activeCardVariants = {
     rotateY: vec.flingXDir < 0 ? 28 : -28,
     opacity: 0.45,
   }),
-  animate: (vec: CardLaunchVector) => {
+  enter: (vec: CardLaunchVector) => {
     const curveSide = vec.flingXDir < 0 ? -1 : 1;
     const arcPush = curveSide * Math.max(66, Math.abs(vec.fromX) * 0.44);
     const midX = vec.fromX * 0.42 + arcPush;
@@ -77,6 +77,18 @@ const activeCardVariants = {
         ease: [0.18, 1, 0.32, 1] as [number, number, number, number],
       },
     };
+  },
+  settled: {
+    x: 0,
+    y: 0,
+    scale: 1,
+    rotateZ: 0,
+    rotateY: 0,
+    opacity: 1,
+    transition: {
+      duration: 0.16,
+      ease: [0.22, 1, 0.36, 1] as [number, number, number, number],
+    },
   },
   exit: (vec: CardLaunchVector) => ({
     x: vec.flingXDir * 560,
@@ -98,6 +110,7 @@ interface ActiveCardProps {
   cardWidth: number;
   cardHeight: number;
   launchVector: CardLaunchVector;
+  skipEnterOnMount: boolean;
   isFav: boolean;
   aspectLabel: string;
   isWide: boolean;
@@ -116,6 +129,7 @@ function ActiveDeckCard({
   cardWidth,
   cardHeight,
   launchVector,
+  skipEnterOnMount,
   isFav,
   aspectLabel,
   isWide,
@@ -133,6 +147,8 @@ function ActiveDeckCard({
 
   const [loaded, setLoaded] = useState(() => isImageLoaded(src));
   const [isDragging, setIsDragging] = useState(false);
+  const [mountLaunchVector] = useState<CardLaunchVector>(() => launchVector);
+  const [hasEntered, setHasEntered] = useState<boolean>(() => skipEnterOnMount);
   const lastTapRef = useRef<{ time: number; x: number; y: number } | null>(null);
 
   useLayoutEffect(() => {
@@ -149,9 +165,8 @@ function ActiveDeckCard({
     }
   }, [item.id, onImageMeasured, src]);
 
-  // Drag physics on outer wrapper
+  // Horizontal drag physics isolated on middle drag layer (never touches outer Y arc animation)
   const dragX = useMotionValue(0);
-  const dragY = useMotionValue(0);
   const dragRotate = useTransform(dragX, [-280, 0, 280], [-14, 0, 14]);
   const nextCueOpacity = useTransform(dragX, [-130, -35, 0], [1, 0.45, 0]);
   const prevCueOpacity = useTransform(dragX, [0, 35, 130], [0, 0.45, 1]);
@@ -225,13 +240,22 @@ function ActiveDeckCard({
     [onNext, onPrev]
   );
 
+  const resetInteractiveState = useCallback(() => {
+    rawTiltX.set(0);
+    rawTiltY.set(0);
+    glareOpacity.set(0);
+    holoOpacity.set(0);
+    dragX.set(0);
+  }, [dragX, glareOpacity, holoOpacity, rawTiltX, rawTiltY]);
+
   const handleCardImageDoubleClick = useCallback(
     (e: React.MouseEvent<HTMLDivElement>) => {
       if ((e.target as HTMLElement).closest('button')) return;
       e.stopPropagation();
+      resetInteractiveState();
       onOpenLightbox(item);
     },
-    [item, onOpenLightbox]
+    [item, onOpenLightbox, resetInteractiveState]
   );
 
   const handleTouchTap = useCallback(
@@ -248,12 +272,13 @@ function ActiveDeckCard({
         lastTapRef.current = null;
         e.preventDefault();
         e.stopPropagation();
+        resetInteractiveState();
         onOpenLightbox(item);
         return;
       }
       lastTapRef.current = { time: now, x: e.clientX, y: e.clientY };
     },
-    [item, onOpenLightbox]
+    [item, onOpenLightbox, resetInteractiveState]
   );
 
   return (
@@ -261,7 +286,7 @@ function ActiveDeckCard({
       ref={outerRef}
       key={`active-${dealVersion}-${item.id}`}
       className="deck-card-shell-outer"
-      custom={launchVector}
+      custom={mountLaunchVector}
       style={{
         width: cardWidth,
         height: cardHeight,
@@ -269,28 +294,41 @@ function ActiveDeckCard({
         top: '50%',
         marginLeft: -cardWidth / 2,
         marginTop: -cardHeight / 2,
-        x: dragX,
-        y: dragY,
-        rotateZ: dragRotate,
         zIndex: 35,
       }}
       variants={activeCardVariants}
-      initial="initial"
-      animate="animate"
+      initial={skipEnterOnMount ? false : 'initial'}
+      animate={hasEntered ? 'settled' : 'enter'}
       exit="exit"
-      drag="x"
-      dragConstraints={{ left: 0, right: 0 }}
-      dragElastic={0.8}
-      whileTap={{ cursor: 'grabbing', scale: 0.992 }}
-      onDragStart={handleDragStart}
-      onDragEnd={handleDragEnd}
-      onPointerMove={handlePointerMove}
-      onPointerLeave={handlePointerLeave}
-      onPointerDown={handleTouchTap}
-      onDoubleClick={handleCardImageDoubleClick}
+      onAnimationComplete={(definition) => {
+        if (definition === 'enter') {
+          setHasEntered(true);
+        }
+      }}
     >
-      {/* Inner 3D tilt surface isolated from outer entrance/drag motion */}
+      {/* Middle horizontal drag & tap layer isolated from outer arc launch/exit Y motion */}
       <motion.div
+        className="deck-card-drag-layer"
+        style={{
+          width: '100%',
+          height: '100%',
+          x: dragX,
+          rotateZ: dragRotate,
+        }}
+        drag="x"
+        dragConstraints={{ left: 0, right: 0 }}
+        dragElastic={0.8}
+        dragSnapToOrigin
+        whileTap={{ cursor: 'grabbing', scale: 0.992 }}
+        onDragStart={handleDragStart}
+        onDragEnd={handleDragEnd}
+        onPointerMove={handlePointerMove}
+        onPointerLeave={handlePointerLeave}
+        onPointerDown={handleTouchTap}
+        onDoubleClick={handleCardImageDoubleClick}
+      >
+        {/* Inner 3D tilt surface isolated from outer entrance/drag motion */}
+        <motion.div
         className="deck-card deck-card-active"
         style={{
           width: '100%',
@@ -423,6 +461,7 @@ function ActiveDeckCard({
             </button>
           </div>
         </div>
+        </motion.div>
       </motion.div>
     </motion.div>
   );
@@ -456,10 +495,19 @@ export function CardDeck({
   flingXDir,
 }: CardDeckProps) {
   const stageRef = useRef<HTMLDivElement | null>(null);
-  const [viewport, setViewport] = useState(() => ({
-    w: typeof window !== 'undefined' ? window.innerWidth : 1440,
-    h: typeof window !== 'undefined' ? window.innerHeight : 900,
-  }));
+  const didInitialMountRef = useRef(false);
+  const [viewport, setViewport] = useState(() => {
+    if (typeof window === 'undefined') return { w: 1440, h: 900 };
+    const vv = window.visualViewport;
+    return {
+      w: Math.round(vv?.width ?? window.innerWidth),
+      h: Math.round(vv?.height ?? window.innerHeight),
+    };
+  });
+
+  useEffect(() => {
+    didInitialMountRef.current = true;
+  }, []);
 
   const [measuredRatios, setMeasuredRatios] = useState<Record<string, number>>({});
 
@@ -768,6 +816,7 @@ export function CardDeck({
               cardWidth={cardSize.width}
               cardHeight={cardSize.height}
               launchVector={launchVector}
+              skipEnterOnMount={!didInitialMountRef.current}
               isFav={isFavorite(activeItem.id)}
               aspectLabel={aspectLabel}
               isWide={isWideFrame}
