@@ -67,7 +67,7 @@ export function FavoritesDrawer({
             </div>
             <p className="favorites-empty-title">还没有收藏任何灵感作品</p>
             <p className="favorites-empty-desc">
-              在主舞台<strong>双击图片</strong>、点击爱心图标或按下键盘 <kbd>F</kbd> 即可收入卡册。
+              在主舞台点击爱心图标或按下键盘 <kbd>F</kbd> 即可收入卡册。
             </p>
           </div>
         ) : (

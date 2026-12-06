@@ -777,6 +777,7 @@ export default function App() {
               onPrev={handlePrev}
               onSelectIndex={handleSelectIndex}
               onToggleFavorite={handleToggleFavoriteItem}
+              onOpenLightbox={handleOpenDeckLightbox}
             />
 
             <DeckControls
@@ -799,7 +800,7 @@ export default function App() {
             />
 
             <p className="stage-hint">
-              点击左右立体侧翼或拖拽甩卡 · 滚轮翻阅 · 双击桃心收藏 · 按 <kbd>Space</kbd> 星爆洗牌
+              点击左右立体侧翼或拖拽甩卡 · 滚轮翻阅 · 双击放大看图 · 按 <kbd>Space</kbd> 星爆洗牌
             </p>
           </>
         )}

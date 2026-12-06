@@ -10,8 +10,8 @@ const SHORTCUTS = [
   { keys: ['Space', 'R'], desc: '随机抽取全新一批卡片' },
   { keys: ['←', '→'], desc: '在当前卡组中切换上/下一张' },
   { keys: ['滚轮 / 拖拽'], desc: '左右甩卡或上下滚轮翻阅' },
-  { keys: ['F', '双击卡片'], desc: '收藏 / 取消收藏当前作品' },
-  { keys: ['Enter'], desc: '打开全屏沉浸灯箱与 Prompt' },
+  { keys: ['F'], desc: '收藏 / 取消收藏当前作品' },
+  { keys: ['Enter', '双击图片'], desc: '放大查看全屏沉浸灯箱与 Prompt' },
   { keys: ['Esc'], desc: '关闭灯箱或收藏抽屉' },
 ];
 

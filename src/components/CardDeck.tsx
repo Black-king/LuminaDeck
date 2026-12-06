@@ -40,13 +40,8 @@ export interface CardDeckProps {
   onPrev: (flingXDir?: -1 | 1) => void;
   onSelectIndex: (index: number) => void;
   onToggleFavorite: (item: GalleryItem) => void;
+  onOpenLightbox: (item: GalleryItem) => void;
   flingXDir: -1 | 1;
-}
-
-interface HeartBurst {
-  id: number;
-  x: number;
-  y: number;
 }
 
 /**
@@ -112,6 +107,7 @@ interface ActiveCardProps {
   onNext: (flingXDir?: -1 | 1) => void;
   onPrev: (flingXDir?: -1 | 1) => void;
   onToggleFavorite: (item: GalleryItem) => void;
+  onOpenLightbox: (item: GalleryItem) => void;
 }
 
 function ActiveDeckCard({
@@ -129,6 +125,7 @@ function ActiveDeckCard({
   onNext,
   onPrev,
   onToggleFavorite,
+  onOpenLightbox,
 }: ActiveCardProps) {
   const outerRef = useRef<HTMLDivElement | null>(null);
   const imgRef = useRef<HTMLImageElement | null>(null);
@@ -136,8 +133,7 @@ function ActiveDeckCard({
 
   const [loaded, setLoaded] = useState(() => isImageLoaded(src));
   const [isDragging, setIsDragging] = useState(false);
-  const [bursts, setBursts] = useState<HeartBurst[]>([]);
-  const lastTapRef = useRef<number>(0);
+  const lastTapRef = useRef<{ time: number; x: number; y: number } | null>(null);
 
   useLayoutEffect(() => {
     const el = imgRef.current;
@@ -229,45 +225,35 @@ function ActiveDeckCard({
     [onNext, onPrev]
   );
 
-  const spawnHeartBurst = useCallback((clientX: number, clientY: number) => {
-    const el = outerRef.current;
-    if (!el) return;
-    const rect = el.getBoundingClientRect();
-    const burst: HeartBurst = {
-      id: Date.now() + Math.random(),
-      x: clientX - rect.left,
-      y: clientY - rect.top,
-    };
-    setBursts((prev) => [...prev, burst]);
-    window.setTimeout(() => {
-      setBursts((prev) => prev.filter((b) => b.id !== burst.id));
-    }, 850);
-  }, []);
-
   const handleCardImageDoubleClick = useCallback(
     (e: React.MouseEvent<HTMLDivElement>) => {
+      if ((e.target as HTMLElement).closest('button')) return;
       e.stopPropagation();
-      spawnHeartBurst(e.clientX, e.clientY);
-      if (!isFav) {
-        onToggleFavorite(item);
-      }
+      onOpenLightbox(item);
     },
-    [isFav, item, onToggleFavorite, spawnHeartBurst]
+    [item, onOpenLightbox]
   );
 
   const handleTouchTap = useCallback(
     (e: React.PointerEvent<HTMLDivElement>) => {
       if (e.pointerType !== 'touch') return;
+      if ((e.target as HTMLElement).closest('button')) return;
       const now = Date.now();
-      if (now - lastTapRef.current < 280) {
-        spawnHeartBurst(e.clientX, e.clientY);
-        if (!isFav) {
-          onToggleFavorite(item);
-        }
+      const prevTap = lastTapRef.current;
+      if (
+        prevTap &&
+        now - prevTap.time < 280 &&
+        Math.hypot(e.clientX - prevTap.x, e.clientY - prevTap.y) < 32
+      ) {
+        lastTapRef.current = null;
+        e.preventDefault();
+        e.stopPropagation();
+        onOpenLightbox(item);
+        return;
       }
-      lastTapRef.current = now;
+      lastTapRef.current = { time: now, x: e.clientX, y: e.clientY };
     },
-    [isFav, item, onToggleFavorite, spawnHeartBurst]
+    [item, onOpenLightbox]
   );
 
   return (
@@ -411,23 +397,6 @@ function ActiveDeckCard({
           ← 上一张
         </motion.div>
 
-        {/* Double-click floating heart bursts */}
-        <AnimatePresence>
-          {bursts.map((burst) => (
-            <motion.div
-              key={burst.id}
-              className="heart-burst"
-              style={{ left: burst.x, top: burst.y }}
-              initial={{ scale: 0.2, opacity: 0.95, y: 0 }}
-              animate={{ scale: 1.7, opacity: 0, y: -56 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.78, ease: [0.16, 1, 0.3, 1] }}
-            >
-              <Heart size={54} fill="#fb7185" color="#fb7185" />
-            </motion.div>
-          ))}
-        </AnimatePresence>
-
         {/* Bottom glass caption overlay */}
         <div className="deck-card-footer">
           <div className="deck-card-meta">
@@ -435,7 +404,11 @@ function ActiveDeckCard({
             {item.subtitle && <p className="deck-card-subtitle">{item.subtitle}</p>}
           </div>
 
-          <div className="deck-card-actions" onPointerDown={(e) => e.stopPropagation()}>
+          <div
+            className="deck-card-actions"
+            onPointerDown={(e) => e.stopPropagation()}
+            onDoubleClick={(e) => e.stopPropagation()}
+          >
             <button
               type="button"
               className={`card-icon-btn ${isFav ? 'is-favorited' : ''}`}
@@ -479,6 +452,7 @@ export function CardDeck({
   onPrev,
   onSelectIndex,
   onToggleFavorite,
+  onOpenLightbox,
   flingXDir,
 }: CardDeckProps) {
   const stageRef = useRef<HTMLDivElement | null>(null);
@@ -803,6 +777,7 @@ export function CardDeck({
               onNext={onNext}
               onPrev={onPrev}
               onToggleFavorite={onToggleFavorite}
+              onOpenLightbox={onOpenLightbox}
             />
           )}
         </AnimatePresence>

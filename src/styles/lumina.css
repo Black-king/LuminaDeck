@@ -527,16 +527,6 @@ body,
   left: 18px;
 }
 
-/* Double-click heart burst */
-.heart-burst {
-  position: absolute;
-  z-index: 20;
-  pointer-events: none;
-  margin-left: -27px;
-  margin-top: -27px;
-  filter: drop-shadow(0 6px 18px rgba(251, 113, 133, 0.65));
-}
-
 /* Card bottom caption glass bar */
 .deck-card-footer {
   position: absolute;
